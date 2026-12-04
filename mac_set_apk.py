@@ -96,8 +96,15 @@ def main():
     with open(RULES_PATH, "w", encoding="utf-8") as f:
         json.dump(rules, f, ensure_ascii=False, indent=2)
         f.write("\n")
-    print("[OK] store_rules.json 已更新")
-    print("[提示] 改完规则后重启代理: ./mac_stop.sh && ./mac_start.sh <本机IP>")
+    # 同一份内容再存一份本地副本 (已在 .gitignore)，方便回滚 / 下次直接复用
+    local_path = os.path.join(BASE, "store_rules.local.json")
+    with open(local_path, "w", encoding="utf-8") as f:
+        json.dump(rules, f, ensure_ascii=False, indent=2)
+        f.write("\n")
+    print("[OK] store_rules.json 已更新 (本地副本: store_rules.local.json)")
+    print("[提示] 重启服务生效: ./mac_start_arp.sh <车机IP> <网关IP> <本机IP>")
+    print("[注意] store_rules.json 现在含你的真实包名，提交或推送前先执行:")
+    print("       git checkout -- store_rules.json")
 
 
 if __name__ == "__main__":
