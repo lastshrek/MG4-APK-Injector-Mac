@@ -81,6 +81,10 @@ tail -10 arp.log    # 应看到 车机 MAC / 网关 MAC / 开始 ARP 欺骗
 tail -10 proxy.log  # 车机访问商店时应看到 [patch] 改写成功
 ```
 
+> 若代理进程活着但车机连不上 8443，先看 Mac 应用防火墙：
+> `/usr/libexec/ApplicationFirewall/socketfilterfw --getglobalstate`（`State = 0` 表示关闭）。
+> 开着的话到「系统设置 → 网络 → 防火墙」允许 Python 接受传入连接。
+
 停止（会自动恢复车机 ARP 表、卸载 pf 规则、还原 pf.conf）：
 ```bash
 ./mac_stop_arp.sh
