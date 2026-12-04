@@ -144,7 +144,57 @@ tail -20 proxy.log
 | 想确认重定向到底有没有生效 | `sudo tcpdump -ni en0 host <车机IP> and tcp port 443` | 看到 `-> <MAC_IP>.8443` 说明生效；看到 `-> 真实公网IP.443` 说明没生效 |
 | `pfctl: /dev/pf: Permission denied` | 未提权 | 必须 `sudo`，脚本会自动请求 |
 | ARP 生效但车机没反应 | `pfctl -a com.mg4inject -s rules` 有没有 rdr 规则 | 规则为空说明加载失败；再查 `lsof -nP -iTCP:8443` 代理是否在监听 |
+| **SYN 一直重传、既无 SYN-ACK 也无代理日志** | `route -n get 223.5.5.5 \| grep -E "gateway\|interface"` | **TUN/VPN 残留黑洞**：Clash/Surge 开过 TUN 模式，进程退出后 `utunN` 接口和上百条拆分路由还在，包被丢进隧道。见下方专条 |
 | 车机装到一半断流 | `proxy.log` 是否 `[serve] 投递完成` | 检查 `apk_size` 与 `apk/2.apk` 实际字节数是否一致 |
+
+---
+
+### 专条：TUN / VPN 残留导致"流量黑洞"
+
+**症状**：`tcpdump -eni en0` 能看到车机的 SYN 帧、dst MAC 也确实是 Mac 的，
+但 **SYN 不停重传、没有 SYN-ACK**，`proxy.log` 一条连接都不记录。
+
+**判定**（一条命令）：
+
+```bash
+route -n get 223.5.5.5 | grep -E "gateway|interface"
+```
+
+正常应输出 `gateway: <路由器网关>` / `interface: en0`。
+如果输出 `interface: utun5`（或 `tun*` / `tap*`），就是这个坑：
+
+- Clash Verge / Surge / Stash 开过 **TUN 模式**，即使进程已退出，
+  `utunN` 接口和一批 `0/1`-式拆分路由（可能上百条）仍留在路由表里，覆盖几乎全部 IPv4
+- 于是车机被重定向来的包、以及代理自己回源用的 `223.5.5.5` DNS 查询，
+  全被塞进一个**没有进程读写的隧道**，直接消失
+- 表现就是"pf 规则明明生效了，却完全不通"
+
+**确认残留规模**：
+
+```bash
+ifconfig utun5 | head -3
+netstat -rn -f inet | awk '$NF=="utun5"' | wc -l
+```
+
+**修法**（接口销毁会连带删除它的所有路由，不用逐条删）：
+
+```bash
+sudo ifconfig utun5 destroy
+route -n get 223.5.5.5 | grep -E "gateway|interface"   # 应回到 en0 / 网关
+```
+
+或者直接让启动脚本处理（只销毁探测到的 utun 类接口，并在启动前自动检查）：
+
+```bash
+sudo ./mac_start_arp.sh <车机IP> <网关IP> <本机IP> --fix-tun
+```
+
+新版 `mac_start_arp.sh` 已内置这个前置检查：一旦发现出网路由被
+`utun*`/`tun*` 劫持，会直接报错并给出可复制的修复命令，**不再静默启动**
+（确实要跳过检查可加 `--force`，但通常等于白跑）。
+
+> 建议同时在 Clash Verge 里关掉「开机自启 + TUN 模式」，
+> 否则重启后接口又会回来。仅开「系统代理」（HTTP/SOCKS）不影响本方案。
 
 ---
 

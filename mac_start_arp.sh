@@ -8,6 +8,19 @@ set -e
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 cd "$SCRIPT_DIR"
 
+# ---- 解析 --force / --fix-tun（其余参数按位置解释）----
+FORCE_ROUTE=0
+FIX_TUN=0
+_ARGS=()
+for _a in "$@"; do
+  case "$_a" in
+    --force)    FORCE_ROUTE=1 ;;
+    --fix-tun)  FIX_TUN=1 ;;
+    *)          _ARGS+=("$_a") ;;
+  esac
+done
+if [ "${#_ARGS[@]}" -gt 0 ]; then set -- "${_ARGS[@]}"; else set --; fi
+
 TARGET_IP="${1:-}"
 if [ -z "$TARGET_IP" ]; then
   echo "[ERROR] 请传入车机 IP: ./mac_start_arp.sh 192.168.0.101"
@@ -38,6 +51,85 @@ if [ "$EUID" -ne 0 ]; then
 fi
 
 echo "[INFO] root 模式，venv: $VENV_PY"
+
+# ---- 前置检查：TUN/VPN 是否劫持了出网路由 ----
+# 若 Clash/Surge 等开过 TUN 模式（哪怕进程已退出，接口和路由残留），
+# 车机被重定向过来的包、以及代理自己回源 DNS，都会被丢进隧道后消失，
+# 表现为 SYN 一直重传、代理日志一条连接都没有。
+route_iface() {  # $1=IP -> "iface gateway"
+  local out iface gw
+  out="$(route -n get "$1" 2>/dev/null || true)"
+  iface="$(printf '%s\n' "$out" | awk '/interface:/{print $2; exit}')"
+  gw="$(printf '%s\n' "$out" | awk '/gateway:/{print $2; exit}')"
+  echo "${iface:-?} ${gw:-?}"
+}
+
+find_tun_hijack() {
+  local hits="" ip iface gw
+  for ip in 223.5.5.5 119.29.29.29; do
+    read -r iface gw <<EOF
+$(route_iface "$ip")
+EOF
+    case "$iface" in
+      utun*|tun*|tap*|ppp*|ipsec*) hits="$hits $iface" ;;
+      *) [ "$iface" != "$IFACE" ] && [ -n "$iface" ] && hits="$hits $iface" ;;
+    esac
+  done
+  # 去重
+  printf '%s\n' $hits | sort -u | tr '\n' ' '
+}
+
+HIJACK="$(find_tun_hijack)"
+
+if [ -n "${HIJACK// /}" ]; then
+  echo ""
+  echo "[WARN] 出网路由被其他接口劫持:$HIJACK"
+  for i in $HIJACK; do
+    echo "       $i -> $(ifconfig "$i" 2>/dev/null | awk '/inet /{print $2}')"
+    echo "       路由条目: $(netstat -rn -f inet 2>/dev/null | awk -v d="$i" '$NF==d' | wc -l | tr -d ' ')"
+  done
+  echo "       探测: 223.5.5.5 -> $(route_iface 223.5.5.5)"
+  echo ""
+
+  if [ "$FIX_TUN" -eq 1 ]; then
+    for i in $HIJACK; do
+      case "$i" in
+        utun*|tun*|tap*)
+          echo "[FIX] 销毁残留接口 $i（会连带删除指向它的路由）"
+          ifconfig "$i" destroy 2>/dev/null || echo "[WARN] $i 销毁失败（可能仍被进程占用）"
+          ;;
+        *) echo "[SKIP] $i 不是 utun 类接口，跳过" ;;
+      esac
+    done
+    sleep 1
+    HIJACK="$(find_tun_hijack)"
+    if [ -z "${HIJACK// /}" ]; then
+      echo "[OK] 路由已恢复，出网走 $IFACE / $GATEWAY_IP"
+    fi
+  fi
+
+  if [ -n "${HIJACK// /}" ]; then
+    cat <<EOF
+
+[ERROR] 仍有接口劫持出网流量:$HIJACK
+        这会让车机的包和代理的回源全部丢进黑洞（SYN 重传、无 SYN-ACK）。
+
+处理办法（任选其一）：
+  1) 在 Clash Verge / Surge / Stash 里关闭「TUN 模式」并退出应用
+  2) 客户端已退出但接口残留，直接销毁接口：
+$(for i in $HIJACK; do echo "       sudo ifconfig $i destroy"; done)
+  3) 让本脚本自动处理（仅销毁 utun 类接口）：
+       sudo ./mac_start_arp.sh $TARGET_IP $GATEWAY_IP $LOCAL_IP --fix-tun
+  4) 确认无影响后可跳过检查（不推荐，通常会导致完全不通）：
+       sudo ./mac_start_arp.sh $TARGET_IP $GATEWAY_IP $LOCAL_IP --force
+EOF
+    if [ "$FORCE_ROUTE" -eq 0 ] && [ "$FIX_TUN" -eq 0 ]; then
+      exit 1
+    fi
+    echo ""
+    echo "[WARN] 已按 --force 继续，若车机无流量请回头处理上面的路由问题"
+  fi
+fi
 
 # ---- 清理旧进程和旧规则（直接内联，不递归调用自身）----
 pkill -f "mac_arp.py" 2>/dev/null || true
