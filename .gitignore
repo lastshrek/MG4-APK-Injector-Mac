@@ -11,3 +11,8 @@ hosts.workbuddy.bak
 
 # 本地投放的 APK (体积大, 按需放置)
 apk/*.apk
+
+# Mac 同网段方案的本地环境
+.venv/
+*.pid
+certs/JsseTlsClient.class

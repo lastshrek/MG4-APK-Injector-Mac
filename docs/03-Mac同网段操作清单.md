@@ -19,10 +19,13 @@ python3 mac_set_apk.py /path/to/your.apk
 ```
 脚本会自动复制 APK 到 `apk/2.apk`，用 aapt 读出包名/应用名，算好体积，并更新 `store_rules.json`。
 
-### 3. 信任证书前置检查（可选）
+### 3. 信任证书前置检查（可选，需先起代理）
 ```bash
-python3 certs/verify_jsse.py   # 需先起代理，见下
+javac -encoding UTF-8 -d certs certs/JsseTlsClient.java
+PROXY_GATEWAY=<MAC_IP> PROXY_PORT=443 .venv/bin/python certs/verify_jsse.py   # 期望 3/3
 ```
+> 注意：必须先按下面「启动 Mac 服务」起代理，再跑这个验证；
+> 且要用 `PROXY_GATEWAY` 指定 Mac 的 IP（默认是 Windows 热点的 `192.168.137.1`）。
 
 ---
 

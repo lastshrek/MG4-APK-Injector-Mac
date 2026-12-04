@@ -47,15 +47,15 @@ def apk_info(path):
                                       stderr=subprocess.DEVNULL, text=True)
     except Exception:
         return None, None
+    import re
     pkg = name = None
     for line in out.splitlines():
-        if line.startswith("package:"):
-            for part in line.split("'"):
-                if part.startswith("name="):
-                    pkg = part.split("=", 1)[1]
-        if line.startswith("application-label:"):
+        if pkg is None and line.startswith("package:"):
+            m = re.search(r"name='([^']+)'", line)
+            if m:
+                pkg = m.group(1)
+        if name is None and line.startswith("application-label:"):
             name = line.split(":", 1)[1].strip().strip("'")
-            break
     return pkg, name
 
 
