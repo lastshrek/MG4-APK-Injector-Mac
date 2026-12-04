@@ -95,14 +95,21 @@ if [ -n "${HIJACK// /}" ]; then
     for i in $HIJACK; do
       case "$i" in
         utun*|tun*|tap*)
-          echo "[FIX] 销毁残留接口 $i（会连带删除指向它的路由）"
-          ifconfig "$i" destroy 2>/dev/null || echo "[WARN] $i 销毁失败（可能仍被进程占用）"
+          echo "[FIX] 尝试销毁残留接口 $i ..."
+          ifconfig "$i" destroy 2>/dev/null || echo "       destroy 被拒（进程持有的 utun 属正常），改删路由"
           ;;
         *) echo "[SKIP] $i 不是 utun 类接口，跳过" ;;
       esac
     done
     sleep 1
     HIJACK="$(find_tun_hijack)"
+
+    # destroy 对别人用套接字创建的 utun 无效，退回删路由
+    if [ -n "${HIJACK// /}" ] && [ -x ./mac_clean_routes.sh ]; then
+      echo "[FIX] 接口仍在，改为逐条删除指向它的路由 ..."
+      ./mac_clean_routes.sh || true
+      HIJACK="$(find_tun_hijack)"
+    fi
     if [ -z "${HIJACK// /}" ]; then
       echo "[OK] 路由已恢复，出网走 $IFACE / $GATEWAY_IP"
     fi

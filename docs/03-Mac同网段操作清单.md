@@ -176,14 +176,20 @@ ifconfig utun5 | head -3
 netstat -rn -f inet | awk '$NF=="utun5"' | wc -l
 ```
 
-**修法**（接口销毁会连带删除它的所有路由，不用逐条删）：
+**修法**：`ifconfig <iface> destroy` 对**进程用套接字创建的** utun 无效，
+会报 `SIOCIFDESTROY: Invalid argument`（这类接口只有创建它的进程关闭 fd 才会消失）。
+所以直接删路由，一条命令搞定：
 
 ```bash
-sudo ifconfig utun5 destroy
+./mac_clean_routes.sh --dry-run   # 先看会删什么
+./mac_clean_routes.sh             # 实际执行（会请求 sudo）
 route -n get 223.5.5.5 | grep -E "gateway|interface"   # 应回到 en0 / 网关
 ```
 
-或者直接让启动脚本处理（只销毁探测到的 utun 类接口，并在启动前自动检查）：
+脚本会：探测被劫持的隧道类接口 → 尝试销毁（失败忽略）→ 把仍指向它的路由
+逐条删除（自动把 `1`、`2/7` 这类省略写法补成标准 CIDR）→ 复查出网接口。
+
+也可以让启动脚本连检查带清理一起做：
 
 ```bash
 sudo ./mac_start_arp.sh <车机IP> <网关IP> <本机IP> --fix-tun
