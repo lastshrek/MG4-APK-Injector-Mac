@@ -16,3 +16,6 @@ apk/*.apk
 .venv/
 *.pid
 certs/JsseTlsClient.class
+
+# 本地真实投放配置 (含个人 APK 信息, 不入库)
+store_rules.local.json
