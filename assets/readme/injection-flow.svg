@@ -1,0 +1,210 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     width="1200" height="460" viewBox="0 0 1200 460"
+     role="img" aria-labelledby="title desc">
+  <title id="title">MG4 APK Injector 三层透明注入链路</title>
+  <desc id="desc">展示车机应用商店流量从 Wi-Fi 接入，经流量劫持（Mac ARP+伪造DNS / Mac DNS / Windows热点）、TLS 443 证书伪装（eMudhra 弱私钥中间证书）到详情 JSON 改写与 /ecology/ APK 直投的完整三层链路。</desc>
+
+  <defs>
+    <clipPath id="flow-canvas-clip">
+      <rect width="1200" height="460" rx="24"/>
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#flow-canvas-clip)">
+    <!-- Static Base Frame -->
+    <rect width="1200" height="460" fill="#0B0E14"/>
+
+    <!-- Header -->
+    <g id="flow-header" transform="translate(44 54)">
+      <text x="0" y="0"
+            font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', sans-serif"
+            font-size="34" font-weight="700" fill="#F3F6FA">三层透明注入链路</text>
+      <text x="296" y="-2"
+            font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', sans-serif"
+            font-size="20" fill="#8E9BAE">不改车机系统 · 不导入证书 · 本地局域网闭环</text>
+      <text x="1112" y="-2" text-anchor="end"
+            font-family="ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace"
+            font-size="16" fill="#64748B">LAN MITM PIPELINE</text>
+    </g>
+
+    <!-- Origin Node: Car Head Unit (Always visible in base) -->
+    <g id="node-car" transform="translate(44 96)">
+      <rect width="144" height="280" rx="14" fill="#131924" stroke="#2D3B52" stroke-width="1.5"/>
+      <text x="72" y="34" text-anchor="middle"
+            font-family="ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace"
+            font-size="16" font-weight="600" fill="#8E9BAE">HEAD-UNIT</text>
+
+      <!-- Minimal automotive wide-screen icon -->
+      <rect x="26" y="56" width="92" height="58" rx="8" fill="#0B0E14" stroke="#475569" stroke-width="2"/>
+      <rect x="34" y="64" width="76" height="42" rx="4" fill="#162133"/>
+      <line x1="52" y1="122" x2="92" y2="122" stroke="#475569" stroke-width="3" stroke-linecap="round"/>
+      <line x1="72" y1="114" x2="72" y2="122" stroke="#475569" stroke-width="3"/>
+      <circle cx="48" cy="85" r="5" fill="#22C55E"/>
+      <rect x="60" y="79" width="38" height="4" rx="2" fill="#94A3B8"/>
+      <rect x="60" y="88" width="26" height="4" rx="2" fill="#475569"/>
+
+      <text x="72" y="164" text-anchor="middle"
+            font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', sans-serif"
+            font-size="22" font-weight="700" fill="#F3F6FA">车机商店</text>
+      <text x="72" y="194" text-anchor="middle"
+            font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', sans-serif"
+            font-size="18" fill="#8E9BAE">MG4 / 旧车机</text>
+      <text x="72" y="218" text-anchor="middle"
+            font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', sans-serif"
+            font-size="18" fill="#8E9BAE">发起 HTTPS</text>
+
+      <rect x="16" y="234" width="112" height="30" rx="8" fill="#0B0E14" stroke="#263042" stroke-width="1"/>
+      <text x="72" y="255" text-anchor="middle"
+            font-family="ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace"
+            font-size="16" fill="#CBD5E1">Wi-Fi 接入</text>
+    </g>
+
+    <!-- Static dashed slot placeholders for the 3 animated stages -->
+    <g id="stage-slots" opacity="0.55">
+      <rect x="236" y="96" width="278" height="280" rx="14" fill="#0F141D" stroke="#263042" stroke-width="1.2" stroke-dasharray="6 6"/>
+      <text x="375" y="246" text-anchor="middle" font-family="ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="36" font-weight="700" fill="#1E293B">01</text>
+
+      <rect x="562" y="96" width="278" height="280" rx="14" fill="#0F141D" stroke="#263042" stroke-width="1.2" stroke-dasharray="6 6"/>
+      <text x="701" y="246" text-anchor="middle" font-family="ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="36" font-weight="700" fill="#1E293B">02</text>
+
+      <rect x="888" y="96" width="268" height="280" rx="14" fill="#0F141D" stroke="#263042" stroke-width="1.2" stroke-dasharray="6 6"/>
+      <text x="1022" y="246" text-anchor="middle" font-family="ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" font-size="36" font-weight="700" fill="#1E293B">03</text>
+    </g>
+
+    <!-- Connector 1 (Reveal along X) -->
+    <g id="flow-1">
+      <line x1="192" y1="236" x2="226" y2="236" stroke="#F59E0B" stroke-width="3" stroke-linecap="round"/>
+      <path d="M 220 228 L 232 236 L 220 244" fill="none" stroke="#F59E0B" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="196" cy="236" r="4" fill="#F59E0B"/>
+    </g>
+
+    <!-- Stage 1: Traffic Hijack -->
+    <g id="stage-hijack" transform="translate(236 96)">
+      <rect width="278" height="280" rx="14" fill="#171512" stroke="#F59E0B" stroke-width="1.8"/>
+      <rect x="18" y="18" width="154" height="32" rx="8" fill="#2A200E" stroke="#785216" stroke-width="1"/>
+      <text x="32" y="40"
+            font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', sans-serif"
+            font-size="18" font-weight="700" fill="#FBBF24">01 · 流量劫持</text>
+
+      <!-- Three entry rows -->
+      <rect x="18" y="66" width="242" height="44" rx="8" fill="#0B0E14" stroke="#2D3B52" stroke-width="1"/>
+      <circle cx="34" cy="88" r="4.5" fill="#22C55E"/>
+      <text x="48" y="94"
+            font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', sans-serif"
+            font-size="18" font-weight="600" fill="#F3F6FA">Mac ARP + 伪造 DNS</text>
+
+      <rect x="18" y="118" width="242" height="44" rx="8" fill="#0B0E14" stroke="#263042" stroke-width="1"/>
+      <circle cx="34" cy="140" r="4.5" fill="#38BDF8"/>
+      <text x="48" y="146"
+            font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', sans-serif"
+            font-size="18" fill="#CBD5E1">Mac 纯 DNS (:53)</text>
+
+      <rect x="18" y="170" width="242" height="44" rx="8" fill="#0B0E14" stroke="#263042" stroke-width="1"/>
+      <circle cx="34" cy="192" r="4.5" fill="#F59E0B"/>
+      <text x="48" y="198"
+            font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', sans-serif"
+            font-size="18" fill="#CBD5E1">Win 热点 hosts + ICS</text>
+
+      <!-- Bottom outcome -->
+      <rect x="18" y="230" width="242" height="34" rx="8" fill="#2A200E"/>
+      <text x="139" y="253" text-anchor="middle"
+            font-family="ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace"
+            font-size="16" font-weight="600" fill="#FBBF24">商店域名 → 本机 IP</text>
+    </g>
+
+    <!-- Connector 2 (Reveal along X) -->
+    <g id="flow-2">
+      <line x1="518" y1="236" x2="552" y2="236" stroke="#22C55E" stroke-width="3" stroke-linecap="round"/>
+      <path d="M 546 228 L 558 236 L 546 244" fill="none" stroke="#22C55E" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="522" cy="236" r="4" fill="#22C55E"/>
+    </g>
+
+    <!-- Stage 2: TLS Impersonation -->
+    <g id="stage-tls" transform="translate(562 96)">
+      <rect width="278" height="280" rx="14" fill="#101917" stroke="#22C55E" stroke-width="1.8"/>
+      <rect x="18" y="18" width="174" height="32" rx="8" fill="#11281B" stroke="#1E5B37" stroke-width="1"/>
+      <text x="32" y="40"
+            font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', sans-serif"
+            font-size="18" font-weight="700" fill="#4ADE80">02 · TLS :443 伪装</text>
+
+      <text x="20" y="84"
+            font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', sans-serif"
+            font-size="20" font-weight="700" fill="#F3F6FA">还原弱私钥中间证书</text>
+      <text x="20" y="114"
+            font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', sans-serif"
+            font-size="18" fill="#CBD5E1">eMudhra 中间链签发多 SAN</text>
+
+      <!-- SAN domains box -->
+      <rect x="18" y="132" width="242" height="84" rx="8" fill="#0B0E14" stroke="#1E3A2A" stroke-width="1"/>
+      <text x="32" y="159"
+            font-family="ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace"
+            font-size="16" fill="#4ADE80">SAN: *.z-onesoft.com</text>
+      <text x="32" y="182"
+            font-family="ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace"
+            font-size="16" fill="#94A3B8">+ 旧 OSS 域名 &amp; 3 信任库</text>
+      <text x="32" y="204"
+            font-family="ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace"
+            font-size="14" fill="#64748B">pki/chain.pem · exp 2027-11</text>
+
+      <!-- Bottom outcome -->
+      <rect x="18" y="230" width="242" height="34" rx="8" fill="#11281B"/>
+      <text x="139" y="253" text-anchor="middle"
+            font-family="ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace"
+            font-size="16" font-weight="600" fill="#4ADE80">旧车机 JSSE 直接信任</text>
+    </g>
+
+    <!-- Connector 3 (Reveal along X) -->
+    <g id="flow-3">
+      <line x1="844" y1="236" x2="878" y2="236" stroke="#38BDF8" stroke-width="3" stroke-linecap="round"/>
+      <path d="M 872 228 L 884 236 L 872 244" fill="none" stroke="#38BDF8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="848" cy="236" r="4" fill="#38BDF8"/>
+    </g>
+
+    <!-- Stage 3: Patch & Serve -->
+    <g id="stage-inject" transform="translate(888 96)">
+      <rect width="268" height="280" rx="14" fill="#111824" stroke="#38BDF8" stroke-width="1.8"/>
+      <rect x="18" y="18" width="166" height="32" rx="8" fill="#112233" stroke="#1E3A5F" stroke-width="1"/>
+      <text x="32" y="40"
+            font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', sans-serif"
+            font-size="18" font-weight="700" fill="#7DD3FC">03 · 改写与直投</text>
+
+      <!-- Patch block -->
+      <rect x="18" y="66" width="232" height="72" rx="8" fill="#0B0E14" stroke="#223047" stroke-width="1"/>
+      <text x="32" y="92"
+            font-family="ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace"
+            font-size="17" font-weight="700" fill="#FBBF24">patch · /app/detail</text>
+      <text x="32" y="122"
+            font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', sans-serif"
+            font-size="18" fill="#CBD5E1">改写应用名 / 包名 / 体积</text>
+
+      <!-- Serve block -->
+      <rect x="18" y="148" width="232" height="72" rx="8" fill="#0B0E14" stroke="#223047" stroke-width="1"/>
+      <text x="32" y="174"
+            font-family="ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace"
+            font-size="17" font-weight="700" fill="#4ADE80">serve · /ecology/</text>
+      <text x="32" y="204"
+            font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', sans-serif"
+            font-size="18" fill="#CBD5E1">拦截下载直投本地 APK</text>
+
+      <!-- Bottom outcome -->
+      <rect x="18" y="230" width="232" height="34" rx="8" fill="#112233"/>
+      <text x="134" y="253" text-anchor="middle"
+            font-family="ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace"
+            font-size="16" font-weight="600" fill="#7DD3FC">点安装 → 装入你的 APK</text>
+    </g>
+
+    <!-- Bottom metadata ruler -->
+    <g id="flow-footer" transform="translate(44 424)">
+      <line x1="0" y1="-20" x2="1112" y2="-20" stroke="#1E293B" stroke-width="1"/>
+      <text x="0" y="2"
+            font-family="ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace"
+            font-size="16" fill="#8E9BAE">proxy_server.py (:443)  ·  store_rules.json (2 serve + 1 patch)  ·  2026-11 双 CDN 适配</text>
+      <text x="1112" y="2" text-anchor="end"
+            font-family="ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace"
+            font-size="16" fill="#64748B">仅对未更新信任库的旧车机有效</text>
+    </g>
+
+    <!-- Crisp outer border -->
+    <rect x="0.75" y="0.75" width="1198.5" height="458.5" rx="23.25" fill="none" stroke="#1E293B" stroke-width="1.5"/>
+  </g>
+</svg>

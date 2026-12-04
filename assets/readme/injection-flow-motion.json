@@ -1,0 +1,50 @@
+{
+  "width": 1200,
+  "fps": 30,
+  "duration": 5.6,
+  "colors": 256,
+  "dither": "none",
+  "transparent_color": "#ff00ff",
+  "clip_to_base_alpha": true,
+  "max_size_mb": 2.0,
+  "reveals": [
+    {
+      "id": "flow-1",
+      "axis": "x",
+      "start": 0.2,
+      "end": 0.75,
+      "exit": { "start": 4.9, "end": 5.5 }
+    },
+    {
+      "id": "flow-2",
+      "axis": "x",
+      "start": 1.0,
+      "end": 1.55,
+      "exit": { "start": 4.9, "end": 5.5 }
+    },
+    {
+      "id": "flow-3",
+      "axis": "x",
+      "start": 1.8,
+      "end": 2.35,
+      "exit": { "start": 4.9, "end": 5.5 }
+    }
+  ],
+  "layers": [
+    {
+      "id": "stage-hijack",
+      "enter": { "start": 0.4, "end": 1.15, "from": [0, 18] },
+      "exit": { "start": 4.85, "end": 5.5, "to": [0, -10] }
+    },
+    {
+      "id": "stage-tls",
+      "enter": { "start": 1.2, "end": 1.95, "from": [0, 18] },
+      "exit": { "start": 4.85, "end": 5.5, "to": [0, -10] }
+    },
+    {
+      "id": "stage-inject",
+      "enter": { "start": 2.0, "end": 2.75, "from": [0, 18] },
+      "exit": { "start": 4.85, "end": 5.5, "to": [0, -10] }
+    }
+  ]
+}

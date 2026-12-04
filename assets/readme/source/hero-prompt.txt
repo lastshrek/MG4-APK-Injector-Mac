@@ -1,0 +1,6 @@
+Asset type: transparent cutout subject for a GitHub README hero (MG4-APK-Injector-Mac)
+Subject: Sleek modern floating automotive infotainment horizontal head-unit display (minimalist wide EV dashboard screen in dark matte anodized aluminum and obsidian glass) paired with a slim space-gray aluminum laptop silhouette angled subtly behind and to its right, communicating local LAN proxy injection from Mac/PC to car head-unit.
+Composition/framing: Compact horizontal 4:3/16:10 composition, 3/4 isometric perspective facing slightly left toward the hero title block; single isolated hardware pair floating with generous empty margin (>=15% padding on all four sides), no cropped edges.
+Color palette: Dark charcoal (#11161F), graphite metallic gray (#2A3342), crisp cool-white edge highlights, subtle emerald green (#22C55E) and warm amber (#F59E0B) rim accents. Strictly zero magenta, pink, or purple on the subject.
+Constraints: One isolated hardware pair; no text; no letters; no numbers; no brand logo; no UI labels; no watermark; no floor; no reflection; no drop shadow.
+Background: Perfectly flat solid pure magenta chroma-key (#FF00FF) with no gradient, texture, vignette, or shadow spill.
