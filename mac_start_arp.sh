@@ -49,21 +49,21 @@ sleep 1
 echo "[INFO] 探测车机 $TARGET_IP ..."
 ping -c 2 -t 3 "$TARGET_IP" >/dev/null 2>&1 || true
 
-# ---- 渲染并加载 pf anchor（按 pf 语法插入到正确段位，不破坏系统 pf.conf）----
+# ---- 渲染 pf 规则并内联进 /etc/pf.conf 的主规则集（按段位插入）----
 echo "[INFO] 加载 pf 规则: 车机 tcp/443 -> $LOCAL_IP:$PROXY_PORT ..."
-TMP_ANCHOR="$(mktemp /tmp/mg4pf.XXXXXX)"
+TMP_RULES="$(mktemp /tmp/mg4pf.XXXXXX)"
 sed -e "s/__IFACE__/$IFACE/g" \
     -e "s/__TARGET_IP__/$TARGET_IP/g" \
     -e "s/__LOCAL_IP__/$LOCAL_IP/g" \
     -e "s/__PROXY_PORT__/$PROXY_PORT/g" \
-    mac_pf.conf.template > "$TMP_ANCHOR"
+    mac_pf.conf.template > "$TMP_RULES"
 
-if ! "$VENV_PY" mac_pf.py setup --anchor-file "$TMP_ANCHOR"; then
-  rm -f "$TMP_ANCHOR"
+if ! "$VENV_PY" mac_pf.py setup --rules-file "$TMP_RULES"; then
+  rm -f "$TMP_RULES"
   echo "[ERROR] pf 规则加载失败，已中止（未启动代理和 ARP）"
   exit 1
 fi
-rm -f "$TMP_ANCHOR"
+rm -f "$TMP_RULES"
 
 # ---- 启动代理（绑定本机局域网 IP，pf 把车机 443 转过来）----
 echo "[INFO] 启动 HTTPS 代理 ($LOCAL_IP:$PROXY_PORT) ..."

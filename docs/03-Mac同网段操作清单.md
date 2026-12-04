@@ -68,12 +68,23 @@ arp -a | grep -v broadcast
 脚本会自动：创建 venv、装 scapy、双向 ARP 欺骗（只针对车机 IP）、
 加载 pf 规则把车机 443 转到本机代理、开启 IP 转发、启动代理。
 
-> **pf 规则是怎么加载的**：规则写在独立 anchor `com.mg4inject` 里，由
-> `mac_pf.py` 按 pf 语法要求的段位插入 `/etc/pf.conf`——`rdr-anchor` 插在
-> translation 段（`*-anchor` 之后），`anchor` / `load anchor` 插在 filtering 段。
-> 千万不要手工用 `>>` 往 `/etc/pf.conf` 末尾追加 `rdr-anchor`，那会排到过滤段之后，
-> 加载时报 `Rules must be in order`。重定向目标是**本机局域网 IP**（不是 `127.0.0.1`，
-> macOS 上 rdr 到 loopback 回程不可靠），代理也绑定在该 IP 的高端口 8443。
+> **pf 规则是怎么加载的**：`mac_pf.py` 把规则**内联**进 `/etc/pf.conf` 的主规则集，
+> 按 pf 强制顺序（`options → normalization → queueing → translation → filtering`）
+> 分别插到 translation 段（`rdr`）和 filtering 段（`block`）。
+>
+> **不要用 anchor**：`rdr-anchor "com.mg4inject/*"` 只匹配**子 anchor**，而
+> `pfctl -a com.mg4inject -f` 加载的规则在 anchor `com.mg4inject` 本体里，主规则集
+> 求值不到它。实测现象是 `pfctl -a ... -s nat` 能看到规则、`pfctl -s nat` 却看不到，
+> 车机流量照旧直连真实服务器。
+>
+> 重定向目标是**本机局域网 IP**（不是 `127.0.0.1`，macOS 上 rdr 到 loopback
+> 回程不可靠），代理也绑定在该 IP 的高端口 8443。
+
+验证是否真的生效（**看生效规则集，不是看文件**）：
+```bash
+sudo .venv/bin/python mac_pf.py status
+# 期望 NAT 表里出现: rdr pass on en0 inet proto tcp from 192.168.0.101 ... -> 192.168.0.102 port 8443
+```
 
 验证：
 ```bash
@@ -128,7 +139,9 @@ tail -20 proxy.log
 | 装上还是官方 app | 有无 `[serve] 规则命中` | 确认下载路径是 `/ecology/...`；确认 `apk/2.apk` 存在 |
 | 装到一半失败 | `[serve] 投递完成 ... MISMATCH` | 重跑 `mac_set_apk.py` 更新 apk_size |
 | 端口被占 | `Address already in use` | `lsof -nP -iTCP:443 -iUDP:53` 找占用进程 |
-| `pfctl: Syntax error in config file` / `Rules must be in order` | `/etc/pf.conf` 里 `rdr-anchor` 被追加到了末尾 | 老版本脚本的 bug。跑 `sudo mv /etc/pf.conf.mg4bak /etc/pf.conf` 还原，再用新版 `mac_start_arp.sh`（按段位插入） |
+| `pfctl: Syntax error in config file` / `Rules must be in order` | `/etc/pf.conf` 里 `rdr-anchor` 被追加到了末尾 | 老版本脚本的 bug。跑 `sudo mv /etc/pf.conf.mg4bak /etc/pf.conf` 还原，再用新版 `mac_start_arp.sh` |
+| 规则"加载成功"但车机流量直连真实服务器 | `sudo pfctl -s nat` 里没有 rdr 行 | anchor 未被主规则集求值（`anchor "x/*"` 不含 `x` 本体）。新版 `mac_pf.py` 已改为内联，重跑即可 |
+| 想确认重定向到底有没有生效 | `sudo tcpdump -ni en0 host <车机IP> and tcp port 443` | 看到 `-> <MAC_IP>.8443` 说明生效；看到 `-> 真实公网IP.443` 说明没生效 |
 | `pfctl: /dev/pf: Permission denied` | 未提权 | 必须 `sudo`，脚本会自动请求 |
 | ARP 生效但车机没反应 | `pfctl -a com.mg4inject -s rules` 有没有 rdr 规则 | 规则为空说明加载失败；再查 `lsof -nP -iTCP:8443` 代理是否在监听 |
 | 车机装到一半断流 | `proxy.log` 是否 `[serve] 投递完成` | 检查 `apk_size` 与 `apk/2.apk` 实际字节数是否一致 |
