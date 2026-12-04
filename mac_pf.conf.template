@@ -1,0 +1,5 @@
+# Mac 同网段方案的 pf 规则模板（由 mac_start_arp.sh 生成实际规则）
+# 把车机发往 tcp/443 的流量重定向到本机代理端口
+# 变量由脚本替换：__IFACE__ __TARGET_IP__ __PROXY_PORT__
+
+rdr pass on __IFACE__ inet proto tcp from __TARGET_IP__ to any port 443 -> 127.0.0.1 port __PROXY_PORT__

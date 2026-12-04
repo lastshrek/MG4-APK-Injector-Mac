@@ -44,6 +44,11 @@ python3 mac_set_apk.py /path/to/your.apk   # 放入 APK 并自动改规则
 ```
 
 原理：Mac 上的 DNS 服务把商店域名解析到本机 IP，车机 HTTPS 请求直达本机代理。
+如果车机 WiFi 不能改 DNS（如 MG4），用 ARP 版：
+```bash
+./mac_start_arp.sh <车机IP> <网关IP> <MAC_IP>   # 双向 ARP 欺骗 + pf 443 重定向
+./mac_stop_arp.sh                                # 停止并自动恢复
+```
 完整步骤见 **[docs/03-Mac同网段操作清单.md](docs/03-Mac同网段操作清单.md)**。
 
 ---
