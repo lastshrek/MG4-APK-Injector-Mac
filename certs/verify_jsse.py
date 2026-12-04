@@ -20,8 +20,8 @@ def P(rel):
     return os.path.join(ROOT, rel)
 
 
-GATEWAY = "192.168.137.1"
-PORT = 443
+GATEWAY = os.environ.get("PROXY_GATEWAY", "192.168.137.1")
+PORT = int(os.environ.get("PROXY_PORT", "443"))
 SNI = "prod-r-platform.z-onesoft.com"
 
 ANCHORS = [

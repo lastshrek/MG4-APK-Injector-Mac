@@ -34,8 +34,8 @@ def _resolve(p):
 
 
 CHAIN = os.path.join(BASE, "pki", "chain.pem")
-GATEWAY = "192.168.137.1"
-PORT = 443
+GATEWAY = os.environ.get("PROXY_GATEWAY", "192.168.137.1")
+PORT = int(os.environ.get("PROXY_PORT", "443"))
 APK_SIZE = RULES["apk_size"]
 APK_PATH = _resolve(RULES["apk_path"])
 

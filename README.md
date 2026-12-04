@@ -33,6 +33,19 @@ python selftest.py          # 期望全部通过 / 0 失败 (需代理运行 + �
 
 完整步骤见 **[docs/02-Windows10全新安装操作指南.md](docs/02-Windows10全新安装操作指南.md)**。
 
+### macOS（同网段，无需热点）
+
+如果你用的是 Mac，且车机与 Mac 连**同一个 WiFi**，可以不开热点、不改 hosts：
+
+```bash
+python3 mac_set_apk.py /path/to/your.apk   # 放入 APK 并自动改规则
+./mac_start.sh                             # 自动用 en0 IP，需 sudo 绑 53/443
+# 车机 WiFi → 修改网络 → DNS 手动填 Mac 的 IP → 重连
+```
+
+原理：Mac 上的 DNS 服务把商店域名解析到本机 IP，车机 HTTPS 请求直达本机代理。
+完整步骤见 **[docs/03-Mac同网段操作清单.md](docs/03-Mac同网段操作清单.md)**。
+
 ---
 
 ## 文档
@@ -41,6 +54,7 @@ python selftest.py          # 期望全部通过 / 0 失败 (需代理运行 + �
 |---|---|
 | [docs/01-实现原理.md](docs/01-实现原理.md) | DNS 劫持 / TLS 冒充 / 内容替换 三层原理，证书链选择依据，所有踩过的坑 |
 | [docs/02-Windows10全新安装操作指南.md](docs/02-Windows10全新安装操作指南.md) | 全新 Windows 10 从零到装完，含排查对照表 |
+| [docs/03-Mac同网段操作清单.md](docs/03-Mac同网段操作清单.md) | macOS 同 WiFi 方案：DNS 指向 Mac，无需热点/root/改 hosts |
 
 ---
 
