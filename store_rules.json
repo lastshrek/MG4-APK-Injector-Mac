@@ -3,7 +3,7 @@
   "_serve_paths": "车机实际下载路径为 /ecology/ecofile-<hash>.apk (OkDownload/1.0.7)，按 /ecology/ 前缀拦截。下载域名有两套并存：旧 OSS (prod-dp-public-es33.oss-cn-shanghai.aliyuncs.com) 与 新 z-onesoft CDN (prod-dp-public-es33-tos.z-onesoft.com)。",
   "_target_apk": "apk/2.apk = 高德地图 (com.autonavi.amapauto) 9.5.0.600013, 157605849 bytes, v2+v3 签名, minSdk 21",
   "apk_path": "apk/2.apk",
-  "apk_size": 157605849,
+  "apk_size": 123781,
   "serve": [
     {
       "_comment": "OSS 下载资源 -> 直接下发本地 APK, 不回源。路径前缀 /ecology/ 命中即拦截",
@@ -25,10 +25,10 @@
       "method": "POST",
       "path_prefix": "/eco/ippf/appMarket/vehicle/app/detail",
       "set": {
-        "data.appName": "高德地图",
-        "data.appPackage": "com.autonavi.amapauto",
-        "data.appActualSize": "153911",
-        "data.appDisplaySize": "153M"
+        "data.appName": "悬浮仪表盘",
+        "data.appPackage": "ov.dash",
+        "data.appActualSize": "120",
+        "data.appDisplaySize": "1M"
       }
     }
   ]
