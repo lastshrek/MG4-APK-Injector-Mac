@@ -1,5 +1,11 @@
-# Mac 同网段方案的 pf 规则模板（由 mac_start_arp.sh 生成实际规则）
-# 把车机发往 tcp/443 的流量重定向到本机代理端口
-# 变量由脚本替换：__IFACE__ __TARGET_IP__ __PROXY_PORT__
+# Mac 同网段方案的 pf anchor 规则（由 mac_start_arp.sh 渲染）
+# 把车机发往 tcp/443 的流量重定向到本机代理
+# 模板变量：__IFACE__ __TARGET_IP__ __LOCAL_IP__ __PROXY_PORT__
+#
+# 注意 1：目标必须是本机局域网 IP，不能写 127.0.0.1
+#         macOS 上 rdr 到 loopback 的回程路径不可靠
+# 注意 2：必须同时挡掉 udp/443 (QUIC/HTTP3)，否则车机可能直接用 HTTP/3，
+#         绕过代理直连真服务器。block return 会回 ICMP 不可达，客户端随即回落 TCP。
 
-rdr pass on __IFACE__ inet proto tcp from __TARGET_IP__ to any port 443 -> 127.0.0.1 port __PROXY_PORT__
+rdr pass on __IFACE__ inet proto tcp from __TARGET_IP__ to any port 443 -> __LOCAL_IP__ port __PROXY_PORT__
+block return on __IFACE__ inet proto udp from __TARGET_IP__ to any port 443

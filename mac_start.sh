@@ -42,11 +42,11 @@ pkill -f "proxy_server.py" 2>/dev/null || true
 sleep 1
 
 echo "[INFO] 启动 DNS 劫持服务..."
-nohup "$VENV_PY" mac_dns.py --local-ip "$LOCAL_IP" > dns.log 2>&1 &
+nohup "$VENV_PY" -u mac_dns.py --local-ip "$LOCAL_IP" > dns.log 2>&1 &
 echo $! > dns.pid
 
 echo "[INFO] 启动 HTTPS 代理..."
-PROXY_GATEWAY="$LOCAL_IP" nohup "$VENV_PY" proxy_server.py > proxy.log 2>&1 &
+PROXY_GATEWAY="$LOCAL_IP" nohup "$VENV_PY" -u proxy_server.py > proxy.log 2>&1 &
 echo $! > proxy.pid
 
 sleep 2

@@ -14,8 +14,8 @@ if [ -z "$TARGET_IP" ]; then
   exit 1
 fi
 GATEWAY_IP="${2:-192.168.0.1}"
-LOCAL_IP="${3:-$(ipconfig getifaddr en0)}"
-IFACE="en0"
+IFACE="${IFACE:-en0}"
+LOCAL_IP="${3:-$(ipconfig getifaddr "$IFACE")}"
 PROXY_PORT="${PROXY_PORT:-8443}"   # 用高端口避让，pf 从 443 重定向过来
 
 echo "[INFO] 车机: $TARGET_IP  网关: $GATEWAY_IP  本机: $LOCAL_IP  接口: $IFACE"
@@ -29,54 +29,69 @@ VENV_PY="$SCRIPT_DIR/.venv/bin/python"
 
 # ---- 提权（在 sudo 之前就把依赖装好，避免 root 下 pip 权限问题）----
 if [ "$EUID" -ne 0 ]; then
-  echo "[INFO] 检查依赖 (cryptography / brotli / scapy) ..."
-  "$VENV_PY" -m pip install --quiet cryptography brotli scapy
+  if ! "$VENV_PY" -c "import cryptography, brotli, scapy" 2>/dev/null; then
+    echo "[INFO] 安装依赖 (cryptography / brotli / scapy) ..."
+    "$VENV_PY" -m pip install --quiet cryptography brotli scapy
+  fi
   echo "[INFO] ARP 欺骗 / pf 重定向需要 root，将请求 sudo..."
   exec sudo "$0" "$@"
 fi
 
-# root 下不再重复装依赖（上面普通用户已装好）
 echo "[INFO] root 模式，venv: $VENV_PY"
 
 # ---- 清理旧进程和旧规则（直接内联，不递归调用自身）----
 pkill -f "mac_arp.py" 2>/dev/null || true
 pkill -f "proxy_server.py" 2>/dev/null || true
-pfctl -a com.mg4inject -F all 2>/dev/null || true
+"$VENV_PY" mac_pf.py teardown >/dev/null 2>&1 || true
 sleep 1
 
 # ---- 确保车机在 ARP 表中（先 ping 让它出现）----
 echo "[INFO] 探测车机 $TARGET_IP ..."
 ping -c 2 -t 3 "$TARGET_IP" >/dev/null 2>&1 || true
 
-# ---- 生成并加载 pf 规则（独立 anchor，不动系统默认）----
-PF_ANCHOR="com.mg4inject"
-mkdir -p /etc/pf.anchors
+# ---- 渲染并加载 pf anchor（按 pf 语法插入到正确段位，不破坏系统 pf.conf）----
+echo "[INFO] 加载 pf 规则: 车机 tcp/443 -> $LOCAL_IP:$PROXY_PORT ..."
+TMP_ANCHOR="$(mktemp /tmp/mg4pf.XXXXXX)"
 sed -e "s/__IFACE__/$IFACE/g" \
     -e "s/__TARGET_IP__/$TARGET_IP/g" \
+    -e "s/__LOCAL_IP__/$LOCAL_IP/g" \
     -e "s/__PROXY_PORT__/$PROXY_PORT/g" \
-    mac_pf.conf.template > /etc/pf.anchors/$PF_ANCHOR
-pfctl -a "$PF_ANCHOR" -f /etc/pf.anchors/$PF_ANCHOR
-# 在主规则里挂 anchor（幂等）
-if ! grep -q "anchor \"$PF_ANCHOR\"" /etc/pf.conf; then
-  cp /etc/pf.conf /etc/pf.conf.mg4bak
-  printf '\nrdr-anchor "%s/*"\nanchor "%s/*"\nload anchor "%s" from "/etc/pf.anchors/%s"\n' \
-    "$PF_ANCHOR" "$PF_ANCHOR" "$PF_ANCHOR" "$PF_ANCHOR" >> /etc/pf.conf
-  pfctl -f /etc/pf.conf
-fi
-pfctl -e 2>/dev/null || true
-echo "[INFO] pf 规则已加载: 车机 tcp/443 -> 127.0.0.1:$PROXY_PORT"
+    mac_pf.conf.template > "$TMP_ANCHOR"
 
-# ---- 启动代理（监听高端口，pf 从 443 转过来）----
-echo "[INFO] 启动 HTTPS 代理 (127.0.0.1:$PROXY_PORT) ..."
-PROXY_GATEWAY=127.0.0.1 PROXY_PORT="$PROXY_PORT" nohup "$VENV_PY" proxy_server.py > proxy.log 2>&1 &
+if ! "$VENV_PY" mac_pf.py setup --anchor-file "$TMP_ANCHOR"; then
+  rm -f "$TMP_ANCHOR"
+  echo "[ERROR] pf 规则加载失败，已中止（未启动代理和 ARP）"
+  exit 1
+fi
+rm -f "$TMP_ANCHOR"
+
+# ---- 启动代理（绑定本机局域网 IP，pf 把车机 443 转过来）----
+echo "[INFO] 启动 HTTPS 代理 ($LOCAL_IP:$PROXY_PORT) ..."
+PROXY_GATEWAY="$LOCAL_IP" PROXY_PORT="$PROXY_PORT" nohup "$VENV_PY" -u proxy_server.py > proxy.log 2>&1 &
 echo $! > proxy.pid
 
 # ---- 启动 ARP 欺骗 ----
 echo "[INFO] 启动 ARP 欺骗 ..."
-nohup "$VENV_PY" mac_arp.py --target "$TARGET_IP" --gateway "$GATEWAY_IP" --iface "$IFACE" > arp.log 2>&1 &
+nohup "$VENV_PY" -u mac_arp.py --target "$TARGET_IP" --gateway "$GATEWAY_IP" --iface "$IFACE" > arp.log 2>&1 &
 echo $! > arp.pid
 
 sleep 3
+
+# ---- 启动自检 ----
+echo "===== 启动自检 ====="
+if kill -0 "$(cat proxy.pid)" 2>/dev/null; then
+  echo "[OK] 代理进程存活 (pid $(cat proxy.pid))"
+else
+  echo "[FAIL] 代理已退出，见 proxy.log："
+  tail -20 proxy.log 2>/dev/null || true
+fi
+if kill -0 "$(cat arp.pid)" 2>/dev/null; then
+  echo "[OK] ARP 进程存活 (pid $(cat arp.pid))"
+else
+  echo "[FAIL] ARP 进程已退出，见 arp.log："
+  tail -20 arp.log 2>/dev/null || true
+fi
+echo ""
 echo "===== 启动完成 ====="
 echo "代理日志: proxy.log   ARP 日志: arp.log"
 echo ""

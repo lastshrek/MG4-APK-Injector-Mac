@@ -68,6 +68,13 @@ arp -a | grep -v broadcast
 脚本会自动：创建 venv、装 scapy、双向 ARP 欺骗（只针对车机 IP）、
 加载 pf 规则把车机 443 转到本机代理、开启 IP 转发、启动代理。
 
+> **pf 规则是怎么加载的**：规则写在独立 anchor `com.mg4inject` 里，由
+> `mac_pf.py` 按 pf 语法要求的段位插入 `/etc/pf.conf`——`rdr-anchor` 插在
+> translation 段（`*-anchor` 之后），`anchor` / `load anchor` 插在 filtering 段。
+> 千万不要手工用 `>>` 往 `/etc/pf.conf` 末尾追加 `rdr-anchor`，那会排到过滤段之后，
+> 加载时报 `Rules must be in order`。重定向目标是**本机局域网 IP**（不是 `127.0.0.1`，
+> macOS 上 rdr 到 loopback 回程不可靠），代理也绑定在该 IP 的高端口 8443。
+
 验证：
 ```bash
 tail -10 arp.log    # 应看到 车机 MAC / 网关 MAC / 开始 ARP 欺骗
@@ -117,6 +124,10 @@ tail -20 proxy.log
 | 装上还是官方 app | 有无 `[serve] 规则命中` | 确认下载路径是 `/ecology/...`；确认 `apk/2.apk` 存在 |
 | 装到一半失败 | `[serve] 投递完成 ... MISMATCH` | 重跑 `mac_set_apk.py` 更新 apk_size |
 | 端口被占 | `Address already in use` | `lsof -nP -iTCP:443 -iUDP:53` 找占用进程 |
+| `pfctl: Syntax error in config file` / `Rules must be in order` | `/etc/pf.conf` 里 `rdr-anchor` 被追加到了末尾 | 老版本脚本的 bug。跑 `sudo mv /etc/pf.conf.mg4bak /etc/pf.conf` 还原，再用新版 `mac_start_arp.sh`（按段位插入） |
+| `pfctl: /dev/pf: Permission denied` | 未提权 | 必须 `sudo`，脚本会自动请求 |
+| ARP 生效但车机没反应 | `pfctl -a com.mg4inject -s rules` 有没有 rdr 规则 | 规则为空说明加载失败；再查 `lsof -nP -iTCP:8443` 代理是否在监听 |
+| 车机装到一半断流 | `proxy.log` 是否 `[serve] 投递完成` | 检查 `apk_size` 与 `apk/2.apk` 实际字节数是否一致 |
 
 ---
 
@@ -124,7 +135,7 @@ tail -20 proxy.log
 
 | 项 | Windows 版 | Mac 同网段版 |
 |---|---|---|
-| 流量引导 | 热点 + ICS DNS + hosts | 车机 WiFi 手动填 Mac 为 DNS |
-| 服务启动 | `setup.ps1` + `proxy_server.py` | `mac_start.sh`（DNS + 代理一起起） |
+| 流量引导 | 热点 + ICS DNS + hosts | ① 车机 DNS 指向 Mac；② 车机不能改 DNS 时用 ARP 中间人 + pf rdr |
+| 服务启动 | `setup.ps1` + `proxy_server.py` | `mac_start.sh`（DNS）/ `mac_start_arp.sh`（ARP） |
 | 改 APK | 手改 `store_rules.json` | `mac_set_apk.py` 自动改 |
-| 还原 | `setup.ps1 -Restore` | `mac_stop.sh` + 车机 DNS 改回自动 |
+| 还原 | `setup.ps1 -Restore` | `mac_stop.sh` / `mac_stop_arp.sh` + 车机 DNS 改回自动 |
