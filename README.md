@@ -3,6 +3,10 @@
 在**自己的车机**上，通过笔记本开热点做网关，拦截应用商店的详情接口与 APK 下载，
 把商店里的某个应用替换成你自己的 APK。
 
+> **本仓库是二次开发**：原始项目为 [**MG4-Playground/MG4-APK-Injector**](https://github.com/MG4-Playground/MG4-APK-Injector)。
+> 中间证书链、商店详情接口改写、APK 下载拦截的整体设计与 Windows 版脚本**全部出自原作者**，
+> 本仓库只在此基础上补了 macOS 同网段方案。请优先给原项目点 Star，详见文末 [致谢](#致谢)。
+
 > **使用边界**：仅限本人拥有的设备与车辆，在自建热点网络内完成。
 > 所用中间证书已被 Chrome / Firefox / Apple / Microsoft 于 2026-10 移除并吊销，
 > 现代系统无法被此链欺骗；有效性只针对未更新信任库的旧车机。
@@ -176,3 +180,24 @@ APK 锚点用例会 `FileNotFoundError`，且用例函数提前抛异常会让�
 ```
 
 代理窗口 `Ctrl+C` 停止。
+
+---
+
+## 致谢
+
+本仓库的绝大部分工作来自原作者的 [MG4-Playground/MG4-APK-Injector](https://github.com/MG4-Playground/MG4-APK-Injector)，
+包括但不限于：
+
+- **中间证书链**（`pki/`）与针对车机 JSSE 的信任库适配思路 —— 整个方案能成立的前提
+- **商店详情接口改写**：`/eco/ippf/appMarket/vehicle/app/detail` 的字段点路径替换（`store_rules.json` 的 `patch`）
+- **APK 下载拦截**：`/ecology/` 前缀 + 新老两套 CDN 域名（旧 OSS 与 `z-onesoft`）
+- **Windows 版**的一键脚本、`setup.ps1`、`selftest.py` 与 `docs/01`、`docs/02` 全部文档
+- `proxy_server.py` 的整体代理与回源设计
+
+本仓库新增的只有 macOS 这一条路（`mac_*.py` / `mac_*.sh` / `certs/verify_jsse.py` 的网关参数化 /
+`docs/03-Mac同网段操作清单.md`）：因为 macOS 上 pf `rdr` 到本地回环的回程地址不匹配、无法直接复用
+Windows 的 hosts + 端口转发，所以改成 **ARP 双向欺骗 + 伪造 DNS + 本地 443 代理**，同样不需要 root 手机、
+不需要给车机装证书。踩到的坑（Clash TUN 残留路由、pf 规则段位顺序、`ifconfig destroy` 失效）都记在
+`docs/03` 的排障表里。
+
+如果这个项目帮到你，请把 Star 给**原始项目**。
