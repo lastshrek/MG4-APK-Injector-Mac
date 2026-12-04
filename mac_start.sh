@@ -3,7 +3,8 @@
 # 用法: ./mac_start.sh [本机IP]   不传则自动用 en0 的 IP
 set -e
 
-cd "$(dirname "$0")"
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+cd "$SCRIPT_DIR"
 
 LOCAL_IP="${1:-$(ipconfig getifaddr en0)}"
 if [ -z "$LOCAL_IP" ]; then
@@ -24,7 +25,7 @@ if [ ! -x .venv/bin/python ]; then
   fi
   "$PY" -m venv .venv
 fi
-VENV_PY="$(pwd)/.venv/bin/python"
+VENV_PY="$SCRIPT_DIR/.venv/bin/python"
 
 echo "[INFO] 检查依赖 (cryptography / brotli) ..."
 "$VENV_PY" -m pip install --quiet cryptography brotli

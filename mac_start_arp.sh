@@ -5,7 +5,8 @@
 #   e.g. ./mac_start_arp.sh 192.168.0.101 192.168.0.1 192.168.0.102
 set -e
 
-cd "$(dirname "$0")"
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+cd "$SCRIPT_DIR"
 
 TARGET_IP="${1:-}"
 if [ -z "$TARGET_IP" ]; then
@@ -24,20 +25,23 @@ if [ ! -x .venv/bin/python ]; then
   echo "[INFO] 创建虚拟环境 .venv ..."
   python3 -m venv .venv
 fi
-VENV_PY="$(pwd)/.venv/bin/python"
-echo "[INFO] 检查依赖 (cryptography / brotli / scapy) ..."
-"$VENV_PY" -m pip install --quiet cryptography brotli scapy
+VENV_PY="$SCRIPT_DIR/.venv/bin/python"
 
-# ---- 提权 ----
+# ---- 提权（在 sudo 之前就把依赖装好，避免 root 下 pip 权限问题）----
 if [ "$EUID" -ne 0 ]; then
+  echo "[INFO] 检查依赖 (cryptography / brotli / scapy) ..."
+  "$VENV_PY" -m pip install --quiet cryptography brotli scapy
   echo "[INFO] ARP 欺骗 / pf 重定向需要 root，将请求 sudo..."
   exec sudo "$0" "$@"
 fi
 
-# ---- 清理旧进程和旧规则 ----
-"$0" --cleanup >/dev/null 2>&1 || true
+# root 下不再重复装依赖（上面普通用户已装好）
+echo "[INFO] root 模式，venv: $VENV_PY"
+
+# ---- 清理旧进程和旧规则（直接内联，不递归调用自身）----
 pkill -f "mac_arp.py" 2>/dev/null || true
 pkill -f "proxy_server.py" 2>/dev/null || true
+pfctl -a com.mg4inject -F all 2>/dev/null || true
 sleep 1
 
 # ---- 确保车机在 ARP 表中（先 ping 让它出现）----
