@@ -29,7 +29,7 @@ fi
 GATEWAY_IP="${2:-192.168.0.1}"
 IFACE="${IFACE:-en0}"
 LOCAL_IP="${3:-$(ipconfig getifaddr "$IFACE")}"
-PROXY_PORT="${PROXY_PORT:-8443}"   # 用高端口避让，pf 从 443 重定向过来
+PROXY_PORT="${PROXY_PORT:-443}"   # 车机直连 Mac:443，无需 pf 重定向
 
 echo "[INFO] 车机: $TARGET_IP  网关: $GATEWAY_IP  本机: $LOCAL_IP  接口: $IFACE"
 
@@ -46,7 +46,7 @@ if [ "$EUID" -ne 0 ]; then
     echo "[INFO] 安装依赖 (cryptography / brotli / scapy) ..."
     "$VENV_PY" -m pip install --quiet cryptography brotli scapy
   fi
-  echo "[INFO] ARP 欺骗 / pf 重定向需要 root，将请求 sudo..."
+  echo "[INFO] ARP 欺骗 / DNS 伪造 / 监听 443 需要 root，将请求 sudo..."
   exec sudo "$0" "$@"
 fi
 
@@ -140,7 +140,9 @@ fi
 
 # ---- 清理旧进程和旧规则（直接内联，不递归调用自身）----
 pkill -f "mac_arp.py" 2>/dev/null || true
+pkill -f "mac_dns_forge.py" 2>/dev/null || true
 pkill -f "proxy_server.py" 2>/dev/null || true
+# 老版本可能残留 pf rdr 规则，必须清掉，否则车机的包会被改写去 8443
 "$VENV_PY" mac_pf.py teardown >/dev/null 2>&1 || true
 sleep 1
 
@@ -148,26 +150,21 @@ sleep 1
 echo "[INFO] 探测车机 $TARGET_IP ..."
 ping -c 2 -t 3 "$TARGET_IP" >/dev/null 2>&1 || true
 
-# ---- 渲染 pf 规则并内联进 /etc/pf.conf 的主规则集（按段位插入）----
-echo "[INFO] 加载 pf 规则: 车机 tcp/443 -> $LOCAL_IP:$PROXY_PORT ..."
-TMP_RULES="$(mktemp /tmp/mg4pf.XXXXXX)"
-sed -e "s/__IFACE__/$IFACE/g" \
-    -e "s/__TARGET_IP__/$TARGET_IP/g" \
-    -e "s/__LOCAL_IP__/$LOCAL_IP/g" \
-    -e "s/__PROXY_PORT__/$PROXY_PORT/g" \
-    mac_pf.conf.template > "$TMP_RULES"
+# 说明：不再使用 pf rdr 重定向。
+# macOS 上 rdr 把转发流量改写到本机端口后，代理回的 SYN-ACK 源地址仍是本机 IP，
+# 车机当初是发往公网 IP 的，源地址对不上会直接丢弃，三次握手永远完不成
+# （表现为 pf 计数在涨、但 netstat 无连接、代理无日志）。
+# 改为：ARP 冒充网关 + 伪造 DNS 应答，让车机主动连 Mac:443。
 
-if ! "$VENV_PY" mac_pf.py setup --rules-file "$TMP_RULES"; then
-  rm -f "$TMP_RULES"
-  echo "[ERROR] pf 规则加载失败，已中止（未启动代理和 ARP）"
-  exit 1
-fi
-rm -f "$TMP_RULES"
-
-# ---- 启动代理（绑定本机局域网 IP，pf 把车机 443 转过来）----
+# ---- 启动代理（直接监听 443，车机会连到这里）----
 echo "[INFO] 启动 HTTPS 代理 ($LOCAL_IP:$PROXY_PORT) ..."
 PROXY_GATEWAY="$LOCAL_IP" PROXY_PORT="$PROXY_PORT" nohup "$VENV_PY" -u proxy_server.py > proxy.log 2>&1 &
 echo $! > proxy.pid
+
+# ---- 启动 DNS 伪造（抢答车机发往网关的商店域名查询）----
+echo "[INFO] 启动 DNS 伪造 ..."
+nohup "$VENV_PY" -u mac_dns_forge.py --target "$TARGET_IP" --local-ip "$LOCAL_IP" --iface "$IFACE" > dns.log 2>&1 &
+echo $! > dns.pid
 
 # ---- 启动 ARP 欺骗 ----
 echo "[INFO] 启动 ARP 欺骗 ..."
@@ -179,10 +176,21 @@ sleep 3
 # ---- 启动自检 ----
 echo "===== 启动自检 ====="
 if kill -0 "$(cat proxy.pid)" 2>/dev/null; then
-  echo "[OK] 代理进程存活 (pid $(cat proxy.pid))"
+  if lsof -nP -iTCP:"$PROXY_PORT" -sTCP:LISTEN 2>/dev/null | grep -q LISTEN; then
+    echo "[OK] 代理存活且正在监听 $LOCAL_IP:$PROXY_PORT (pid $(cat proxy.pid))"
+  else
+    echo "[WARN] 代理进程存活但 $PROXY_PORT 未监听，见 proxy.log："
+    tail -10 proxy.log 2>/dev/null || true
+  fi
 else
   echo "[FAIL] 代理已退出，见 proxy.log："
   tail -20 proxy.log 2>/dev/null || true
+fi
+if kill -0 "$(cat dns.pid)" 2>/dev/null; then
+  echo "[OK] DNS 伪造进程存活 (pid $(cat dns.pid))"
+else
+  echo "[FAIL] DNS 伪造进程已退出，见 dns.log："
+  tail -20 dns.log 2>/dev/null || true
 fi
 if kill -0 "$(cat arp.pid)" 2>/dev/null; then
   echo "[OK] ARP 进程存活 (pid $(cat arp.pid))"
@@ -192,7 +200,7 @@ else
 fi
 echo ""
 echo "===== 启动完成 ====="
-echo "代理日志: proxy.log   ARP 日志: arp.log"
+echo "代理日志: proxy.log   DNS 日志: dns.log   ARP 日志: arp.log"
 echo ""
-echo "现在去车机：应用商店 → 清除数据 → 搜「最美天气」→ 安装"
+echo "现在去车机：应用商店 → 搜「最美天气」→ 进详情页 → 安装"
 echo "停止请运行: ./mac_stop_arp.sh"

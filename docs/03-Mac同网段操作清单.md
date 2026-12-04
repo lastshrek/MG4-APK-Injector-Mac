@@ -52,56 +52,60 @@ tail -5 proxy.log  # 应看到 [patch] 改写成功 / [serve] 规则命中
 
 > 如果车机 WiFi 设置里不能改 DNS，用下面的 **ARP 方案**。
 
-### 2b. ARP 方案（车机不能改 DNS 时）
+### 2b. ARP 方案（车机不能改 DNS 时，MG4 属此类）
 
-有些车机（如 MG4）的 WiFi 设置没有 DNS 输入项，此时改用 ARP 中间人：
-Mac 伪装成网关，把车机的 `tcp/443` 用 pf 重定向到本机代理，**不用碰车机、不用碰路由器**。
+有些车机（如 MG4）的 WiFi 设置没有 DNS 输入项。此时改用 ARP 冒充网关：
 
 ```bash
-# 先查出车机 IP（在 Mac 上 arp -a，找车机 MAC 对应的 IP；MG4 通常是 192.168.0.101）
+# 先查出车机 IP（arp -a 里找车机 MAC 对应的 IP；MG4 通常是 192.168.0.101）
 arp -a | grep -v broadcast
 
 # 启动（车机IP 网关IP 本机IP）
 ./mac_start_arp.sh 192.168.0.101 192.168.0.1 192.168.0.102
 ```
 
-脚本会自动：创建 venv、装 scapy、双向 ARP 欺骗（只针对车机 IP）、
-加载 pf 规则把车机 443 转到本机代理、开启 IP 转发、启动代理。
+脚本会：创建 venv、装 scapy、双向 ARP 欺骗（**只针对这台车机**）、
+开启 IP 转发、启动代理（监听 443）、启动 DNS 伪造。
 
-> **pf 规则是怎么加载的**：`mac_pf.py` 把规则**内联**进 `/etc/pf.conf` 的主规则集，
-> 按 pf 强制顺序（`options → normalization → queueing → translation → filtering`）
-> 分别插到 translation 段（`rdr`）和 filtering 段（`block`）。
->
-> **不要用 anchor**：`rdr-anchor "com.mg4inject/*"` 只匹配**子 anchor**，而
-> `pfctl -a com.mg4inject -f` 加载的规则在 anchor `com.mg4inject` 本体里，主规则集
-> 求值不到它。实测现象是 `pfctl -a ... -s nat` 能看到规则、`pfctl -s nat` 却看不到，
-> 车机流量照旧直连真实服务器。
->
-> 重定向目标是**本机局域网 IP**（不是 `127.0.0.1`，macOS 上 rdr 到 loopback
-> 回程不可靠），代理也绑定在该 IP 的高端口 8443。
+**流量是怎么被引导的**（重要，决定了为什么不用 pf 重定向）：
 
-验证是否真的生效（**看生效规则集，不是看文件**）：
-```bash
-sudo .venv/bin/python mac_pf.py status
-# 期望 NAT 表里出现: rdr pass on en0 inet proto tcp from 192.168.0.101 ... -> 192.168.0.102 port 8443
+```
+车机 --DNS查询--> "网关"192.168.0.1
+   │  （ARP 已让车机以为网关的 MAC 是 Mac）
+   └--> Mac 嗅探到查询 → 命中商店域名 → 立即伪造应答：域名 = Mac 的 IP
+        车机拿到 Mac 的 IP → 主动连 192.168.0.102:443 → 代理
 ```
 
-验证：
+这条连接是**完全正常的 TCP**（源、目的地址都合法），不依赖任何地址改写。
+
+> **为什么不用 pf 的 `rdr` 重定向**：实测在 macOS 上，`rdr` 把车机发往公网 IP
+> 的包改写到本机端口后，代理回的 SYN-ACK 源地址仍是**本机 IP**，而车机当初是
+> 发往公网 IP 的，源地址对不上直接丢包，三次握手永远完不成。
+> 典型现象：`pfctl -s nat -vv` 里 `Packets`/`States` 一直在涨，但 `netstat` 看不到
+> 8443 的连接、`proxy.log` 一条都没有。所以最终改成 DNS 伪造 + 直连。
+
+> **AAAA / HTTPS 记录也一并处理**：命中域名时只有 A 查询返回本机 IP，
+> AAAA(28) 和 HTTPS(65) 一律回空答案（NODATA），否则车机会优先走 IPv6 或从
+> `ipv4hint` 拿到真实 IP，从而绕过代理。
+
+验证启动成功（都会立刻返回）：
 ```bash
-tail -10 arp.log    # 应看到 车机 MAC / 网关 MAC / 开始 ARP 欺骗
-tail -10 proxy.log  # 车机访问商店时应看到 [patch] 改写成功
+tail -6 dns.log      # 应看到 "DNS 伪造已启动" 和域名列表
+sudo lsof -nP -iTCP:443 -sTCP:LISTEN   # 应看到 python 监听 192.168.0.102:443
 ```
 
-> 若代理进程活着但车机连不上 8443，先看 Mac 应用防火墙：
-> `/usr/libexec/ApplicationFirewall/socketfilterfw --getglobalstate`（`State = 0` 表示关闭）。
-> 开着的话到「系统设置 → 网络 → 防火墙」允许 Python 接受传入连接。
+车机操作后，`dns.log` 应出现：
+```
+[forge] #1 prod-r-platform.z-onesoft.com type=1 -> A 192.168.0.102
+```
+`proxy.log` 随之出现 `--> GET /eco/...` 和 `[patch] 改写成功`。
 
-停止（会自动恢复车机 ARP 表、卸载 pf 规则、还原 pf.conf）：
+停止（自动恢复车机 ARP 表、清理残留 pf 规则）：
 ```bash
 ./mac_stop_arp.sh
 ```
 
-> 注意：ARP 欺骗期间车机所有流量都绕经 Mac，Mac 必须保持开机；
+> 注意：ARP 欺骗期间车机所有流量都绕经 Mac，Mac 必须保持开机、不能休眠；
 > 只影响指定车机 IP，局域网其他设备不受影响。
 
 ### 3. 车机操作

@@ -15,11 +15,12 @@ pkill -INT -f "mac_arp.py" 2>/dev/null || true
 sleep 2
 pkill -f "mac_arp.py" 2>/dev/null || true
 
-echo "[INFO] 停止代理..."
+echo "[INFO] 停止代理和 DNS 伪造..."
 pkill -f "proxy_server.py" 2>/dev/null || true
+pkill -f "mac_dns_forge.py" 2>/dev/null || true
 
-echo "[INFO] 卸载 pf 规则并还原 /etc/pf.conf ..."
+echo "[INFO] 卸载 pf 规则并还原 /etc/pf.conf（老版本可能留有 rdr）..."
 "$VENV_PY" mac_pf.py teardown || true
 
-rm -f arp.pid proxy.pid
+rm -f arp.pid proxy.pid dns.pid
 echo "[INFO] 已全部停止并还原。"
