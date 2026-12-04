@@ -43,9 +43,15 @@ def apk_info(path):
     if not AAPT:
         return None, None
     try:
-        out = subprocess.check_output([AAPT, "dump", "badging", path],
-                                      stderr=subprocess.DEVNULL, text=True)
+        # 注意: 某些 APK 的 badging 会打一堆 W/ 警告并以非 0 退出，但 stdout 仍然完整，
+        # 所以不能用 check_output（非 0 就抛异常，包名会被误判成"未识别"）。
+        proc = subprocess.run([AAPT, "dump", "badging", path],
+                              stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                              text=True)
+        out = proc.stdout or ""
     except Exception:
+        return None, None
+    if not out.strip():
         return None, None
     import re
     pkg = name = None
