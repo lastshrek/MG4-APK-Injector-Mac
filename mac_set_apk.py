@@ -54,7 +54,7 @@ def apk_info(path):
     if not out.strip():
         return None, None
     import re
-    pkg = name = None
+    pkg = name = zh_name = None
     for line in out.splitlines():
         if pkg is None and line.startswith("package:"):
             m = re.search(r"name='([^']+)'", line)
@@ -62,7 +62,11 @@ def apk_info(path):
                 pkg = m.group(1)
         if name is None and line.startswith("application-label:"):
             name = line.split(":", 1)[1].strip().strip("'")
-    return pkg, name
+        # 很多国内应用的默认 label 是英文（如 Migu Video），中文名在 zh-CN 里，
+        # 详情页用中文名看着自然，也更容易在车机应用列表里认出来。
+        if zh_name is None and line.startswith("application-label-zh-CN:"):
+            zh_name = line.split(":", 1)[1].strip().strip("'")
+    return pkg, zh_name or name
 
 
 def main():
